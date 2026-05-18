@@ -1,0 +1,663 @@
+<!-- 
+REQUIRED EXTERNAL FILES
+=======================
+Ensure these files are in the same directory as this HTML file:
+Images: startArt.png
+Audio: sfx_threat.mp3, sfx_battery.mp3, sfx_cannon.mp3, sfx_start.mp3, sfx_button.mp3, sfx_intercept.mp3, sfx_building_down.mp3
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corporate Command</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+            color: #635BFF;
+            font-family: 'Press Start 2P', cursive;
+            user-select: none;
+        }
+
+        #game-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        #game-container {
+            position: relative;
+            width: 1532px;
+            height: 2160px;
+            background: linear-gradient(to bottom, #e0f0ff, #ffffff, #fcd5b0);
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(99, 91, 255, 0.3);
+            border: 8px solid #333;
+            border-radius: 16px;
+            flex-shrink: 0;
+            transform-origin: center center;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 1532px;
+            height: 2160px;
+        }
+
+        #splash-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #e0f0ff, #ffffff, #fcd5b0);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .splash-dissolve {
+            animation: dissolve 2s ease-in-out forwards;
+        }
+
+        #splash-screen img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.4;
+            filter: grayscale(100%) sepia(100%) hue-rotate(200deg) saturate(200%);
+            z-index: 1;
+        }
+
+        #tap-to-begin {
+            z-index: 2;
+            background: rgba(255, 255, 255, 0.9);
+            border: 4px solid #635BFF;
+            color: #635BFF;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 28px;
+            padding: 24px 48px;
+            cursor: pointer;
+            box-shadow: 0 0 30px rgba(99, 91, 255, 0.5);
+            animation: pulse 2s infinite;
+            text-transform: uppercase;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.8; }
+        }
+
+        @keyframes dissolve {
+            0% { opacity: 1; pointer-events: auto; }
+            100% { opacity: 0; pointer-events: none; visibility: hidden; }
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-bottom: 5px solid #635BFF;
+            padding: 18px 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap; 
+            gap: 24px; 
+            pointer-events: none;
+            z-index: 10;
+            box-sizing: border-box;
+        }
+
+        .hud-text {
+            margin: 0;
+            font-size: 21px;
+            color: #635BFF;
+            text-align: center;
+            white-space: nowrap;
+        }
+        
+        .stat-meter {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 3px solid #635BFF;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 9px 18px;
+            min-width: 120px;
+        }
+
+        .stat-label {
+            font-size: 9px;
+            color: #666;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        #stat-detected { color: #FC9402; } 
+        #stat-eliminated { color: #302D8B; } 
+        
+        #radar-sweeps {
+            color: #302D8B;
+        }
+
+        #game-over-screen, #start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(255, 255, 255, 0.95);
+            border: 5px solid #635BFF;
+            padding: 48px;
+            z-index: 20;
+            box-shadow: 0 0 40px rgba(99, 91, 255, 0.3);
+            width: 56%; 
+            max-width: 840px; 
+        }
+
+        #game-over-screen { display: none; }
+
+        #level-clear-screen {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: #E5EFFF;
+            border: 5px solid #635BFF;
+            border-radius: 24px;
+            padding: 48px;
+            z-index: 20;
+            box-shadow: 0 0 40px rgba(99, 91, 255, 0.3);
+            width: 56%; 
+            max-width: 840px; 
+        }
+
+        h1 {
+            color: #635BFF;
+            font-size: 38px;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        #level-quote-text {
+            color: #50617A;
+            font-size: 18px; 
+            line-height: 1.8;
+            margin: 20px auto 40px auto;
+            max-width: 90%;
+            text-transform: none;
+        }
+
+        button {
+            background: #635BFF;
+            color: #fff;
+            border: none;
+            padding: 18px 36px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 12px auto;
+            transition: transform 0.1s;
+            display: block;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        button:hover { transform: scale(1.05); background: #7a73ff; }
+        button:active { transform: scale(0.95); }
+
+        .crt-scanline {
+            width: 100%; height: 200px; z-index: 10;
+            background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(99, 91, 255, 0.1) 50%, rgba(0,0,0,0) 100%);
+            opacity: 0.15; position: absolute; bottom: 100%;
+            animation: scanline 10s linear infinite; pointer-events: none;
+        }
+
+        @keyframes scanline { 0% { bottom: 100%; } 100% { bottom: -200px; } }
+
+        .crt-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 4px, transparent 4px, transparent 8px);
+            pointer-events: none; z-index: 5;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-wrapper">
+        <div id="game-container">
+            <div id="splash-screen">
+                <img src="startArt.png" alt="System Boot">
+                <button id="tap-to-begin" onclick="enterSplash()">TAP TO BEGIN</button>
+            </div>
+            <div class="crt-overlay"></div>
+            <div class="crt-scanline"></div>
+            <div id="ui-layer">
+                <div class="stat-meter">
+                    <div class="stat-label">Threats Detected</div>
+                    <div id="stat-detected" class="stat-value">0</div>
+                </div>
+                <div class="stat-meter">
+                    <div class="stat-label">Threats Eliminated</div>
+                    <div id="stat-eliminated" class="stat-value">0</div>
+                </div>
+                <div id="score" class="hud-text">SAVED: $0</div>
+                <div id="level" class="hud-text">Q1</div>
+                <div id="ammo" class="hud-text">API: ||||||||||</div>
+                <div id="radar-status" class="hud-text" style="display:none; color: #302D8B;">RADAR ON</div>
+                <div id="radar-sweeps" class="hud-text" style="display:none; color: #302D8B;">SWEEPS: 3</div>
+            </div>
+            <div id="start-screen">
+                <h1>CORPORATE COMMAND</h1>
+                <p style="color: #666; font-size: 14px; margin-bottom: 18px;">CHOOSE YOUR INTEGRATION</p>
+                <button onclick="startGame('MANUAL')">MANUAL REVIEW (HARD)</button>
+                <p style="font-size: 9px; color: #635BFF; margin-bottom: 24px;">YOU MUST CATCH FRAUD YOURSELF</p>
+                <button onclick="startGame('RADAR')">ACTIVATE STRIPE RADAR</button>
+                <p style="font-size: 9px; color: #302D8B; margin-bottom: 18px;">AUTOMATED PROTECTION + SWEEP (HOLD CLICK)</p>
+            </div>
+            <div id="game-over-screen">
+                <h1 style="color: #FC9402;">DISPUTE LOST</h1>
+                <p id="final-score" style="margin-bottom: 18px; font-size: 21px; color: #333;">REVENUE SAVED: $0</p>
+                <p style="font-size: 9px; color: #666; margin-bottom: 30px;">TOO MANY CHARGEBACKS.</p>
+                <button onclick="restartGame()">RETRY API</button>
+            </div>
+            <div id="level-clear-screen">
+                <h1 id="level-clear-text" style="color: #302D8B;">LEVEL 01</h1>
+                <p id="level-bonus-text" style="color: #666; font-size: 14px; margin-bottom: 12px;">BONUS AWARDED</p>
+                <p id="level-quote-text"></p>
+                <h1 id="countdown-text" style="font-size: 57px; color: #635BFF;">5</h1>
+            </div>
+            <canvas id="gameCanvas"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('game-container');
+        
+        let gameState = 'START';
+        let gameMode = 'MANUAL';
+        let score = 0, level = 1, ammo = 30, maxAmmo = 30, radarSweeps = 3;
+        let radarAccuracy = 0.99; 
+        let threatsDetected = 0, threatsEliminated = 0;
+        let activeSweep = { active: false, radius: 0 };
+        let holdTimer = null, isHolding = false, sweepTriggered = false;
+
+        const COLORS = {
+            bg: '#ffffff', playerMissile: '#a09bff', radarMissile: '#302D8B', enemyMissile: '#FC9402',
+            explosion: '#ffffff', ground: '#e6b89c', asset: '#635BFF', assetDestroyed: '#999999',
+            text: '#635BFF', battery: '#635BFF'
+        };
+
+        const FRAUD_TYPES = ["CARDING", "SKIMMING", "CHARGEBACK", "BIN ATTACK", "SYNTHETIC ID", "ACC TAKEOVER", "FRIENDLY FRAUD", "LOST/STOLEN", "CNP FRAUD", "TESTING", "CREDENTIAL STUFFING"];
+        const ASSET_NAMES = ["CHECKOUT", "BILLING", "CONNECT", "ISSUING", "TERMINAL", "ATLAS"];
+        const MOTIVATIONAL_MESSAGES = [
+            "Your vigilance and attention to detail are directly protecting both our customers and our bottom line.",
+            "The consistency of your fraud detection efforts is setting a high standard across the organization.",
+            "Your proactive approach is helping us stay ahead of emerging threats in an increasingly complex landscape.",
+            "The accuracy of your work minimizes false positives while still catching real risks, which is no small feat.",
+            "Your team’s performance is a key reason we maintain trust with our customers and partners.",
+            "The insights you provide are invaluable in improving our systems and strengthening our defenses.",
+            "Your ability to adapt quickly to new fraud patterns is making a measurable impact.",
+            "The collaboration within your team is clearly reflected in the quality of your results.",
+            "Your work not only prevents losses but also reinforces the integrity of our entire operation.",
+            "The discipline and precision you bring to every transaction review are truly appreciated.",
+            "Your efforts are helping us scale safely without compromising on security.",
+            "The dedication you show every day is critical to maintaining a secure transaction environment.",
+            "Your strong judgment calls continue to protect us from potentially significant risks.",
+            "The improvements you've driven in detection processes are payoff across multiple channels.",
+            "Your commitment to excellence in fraud prevention does not go unnoticed and is deeply valued."
+        ];
+
+        let playerMissiles = [], enemyMissiles = [], explosions = [], particles = [], assets = [];
+        let batteryPos = { x: 0, y: 0 }, mouse = { x: 0, y: 0 };
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = new AudioContext(), startMusic = null;
+
+        const AUDIO_FILES = {
+            threat: 'sfx_threat.mp3', shoot: 'sfx_battery.mp3', radar_shoot: 'sfx_cannon.mp3',
+            start: 'sfx_start.mp3', button: 'sfx_button.mp3', intercept: 'sfx_intercept.mp3', building_destroyed: 'sfx_building_down.mp3'
+        };
+        
+        function enterSplash() {
+            const splash = document.getElementById('splash-screen');
+            document.getElementById('tap-to-begin').style.display = 'none';
+            playStartMusic();
+            splash.classList.add('splash-dissolve');
+            setTimeout(() => { if (splash && splash.parentNode) splash.remove(); }, 2000);
+        }
+
+        function playStartMusic() {
+            if (!startMusic && AUDIO_FILES.start) {
+                startMusic = new Audio(AUDIO_FILES.start);
+                startMusic.loop = true; startMusic.volume = 0.5;
+                startMusic.play().catch(e => {});
+            }
+        }
+
+        function stopStartMusic() { if (startMusic) { startMusic.pause(); startMusic.currentTime = 0; } }
+
+        function playSound(type) {
+            if (AUDIO_FILES[type]) {
+                const audio = new Audio(AUDIO_FILES[type]);
+                audio.volume = 0.5; audio.play().catch(e => {});
+                return;
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+            if (type === 'sweep') {
+                osc.frequency.setValueAtTime(200, now); osc.frequency.linearRampToValueAtTime(800, now + 0.5);
+                gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.start(); osc.stop(now + 0.5);
+            } else if (type === 'explosion') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, now);
+                gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(); osc.stop(now + 0.3);
+            } else if (type === 'alert') {
+                osc.frequency.setValueAtTime(880, now); gain.gain.setValueAtTime(0.1, now);
+                osc.start(); osc.stop(now + 0.1);
+            }
+        }
+
+        class PlayerMissile {
+            constructor(startX, startY, targetX, targetY, isRadar = false) {
+                this.startX = startX; this.startY = startY; this.x = startX; this.y = startY;
+                this.targetX = targetX; this.targetY = targetY; this.speed = isRadar ? 45 : 27;
+                this.active = true; this.isRadar = isRadar;
+                const angle = Math.atan2(targetY - startY, targetX - startX);
+                this.vx = Math.cos(angle) * this.speed; this.vy = Math.sin(angle) * this.speed;
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                const dist = Math.hypot(this.x - this.targetX, this.y - this.targetY);
+                if (dist < this.speed || (this.vy > 0 && this.y > this.targetY) || (this.vy < 0 && this.y < this.targetY)) {
+                    this.active = false;
+                    explosions.push(new Explosion(this.targetX, this.targetY, false, this.isRadar));
+                    if (!this.isRadar) playSound('explosion');
+                }
+                if (Math.random() > 0.5) particles.push(new Particle(this.x, this.y, this.isRadar ? COLORS.radarMissile : COLORS.playerMissile));
+            }
+            draw() {
+                ctx.beginPath(); ctx.moveTo(this.startX, this.startY); ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = this.isRadar ? COLORS.radarMissile : COLORS.playerMissile;
+                ctx.lineWidth = this.isRadar ? 2 : 4; ctx.stroke();
+                if (!this.isRadar) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(this.targetX - 6, this.targetY - 6, 12, 12); }
+            }
+        }
+
+        class EnemyMissile {
+            constructor() {
+                this.x = Math.random() * canvas.width; this.y = 0;
+                this.startX = this.x; this.startY = this.y;
+                playSound('threat');
+                this.isMarkedForRadar = (gameMode === 'RADAR' && Math.random() < radarAccuracy);
+                this.engagedByRadar = false; this.isTracked = false;
+                this.trackTimer = 0; this.trackDuration = 180; this.age = 0;
+                let delaySeconds = 5;
+                if (level > 6) delaySeconds = Math.max(1, 5 - (level - 6));
+                this.trackDelay = delaySeconds * 60;
+                const livingAssets = assets.filter(a => a.alive);
+                if (livingAssets.length > 0) {
+                    const target = livingAssets[Math.floor(Math.random() * livingAssets.length)];
+                    this.targetX = target.x + target.width / 2; this.targetY = target.y + target.height / 2;
+                } else { this.targetX = Math.random() * canvas.width; this.targetY = canvas.height - 60; }
+                this.speed = 0.9 + (level * 0.3);
+                const angle = Math.atan2(this.targetY - this.y, this.targetX - this.x);
+                this.vx = Math.cos(angle) * this.speed; this.vy = Math.sin(angle) * this.speed;
+                this.label = FRAUD_TYPES[Math.floor(Math.random() * FRAUD_TYPES.length)];
+                this.active = true;
+            }
+            update() {
+                this.age++; this.x += this.vx; this.y += this.vy;
+                if (this.y >= this.targetY) {
+                    this.active = false; explosions.push(new Explosion(this.x, this.y, true));
+                    checkAssetDamage(this.x, this.y); playSound('explosion');
+                }
+            }
+            draw() {
+                ctx.save();
+                const trailGrad = ctx.createLinearGradient(this.startX, this.startY, this.x, this.y);
+                trailGrad.addColorStop(0, 'rgba(252, 148, 2, 0)'); trailGrad.addColorStop(1, COLORS.enemyMissile);
+                ctx.shadowBlur = 18; ctx.shadowColor = COLORS.enemyMissile;
+                ctx.beginPath(); ctx.moveTo(this.startX, this.startY); ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = trailGrad; 
+                ctx.lineWidth = 2; // Updated: 2px width for attack lines
+                ctx.stroke();
+                ctx.fillStyle = '#fff'; ctx.fillRect(this.x - 2, this.y - 2, 4, 4);
+                ctx.restore();
+                ctx.fillStyle = '#000'; ctx.font = '14px "Press Start 2P"'; ctx.textAlign = 'center';
+                ctx.fillText(this.label, this.x, this.y - 15);
+                if (this.isTracked && !this.engagedByRadar) {
+                    if (Math.floor(this.trackTimer / 10) % 2 === 0) {
+                        ctx.save(); ctx.translate(this.x, this.y); ctx.strokeStyle = '#C196FB'; ctx.lineWidth = 1.5;
+                        ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
+                        ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(-18, 0); ctx.moveTo(24, 0); ctx.lineTo(18, 0); ctx.moveTo(0, -24); ctx.lineTo(0, -18); ctx.moveTo(0, 24); ctx.lineTo(0, 18); ctx.stroke();
+                        ctx.beginPath(); ctx.arc(0, 0, 18, -Math.PI/2, (-Math.PI/2) + (Math.PI * 2 * (this.trackTimer / this.trackDuration))); ctx.lineWidth = 4; ctx.stroke();
+                        ctx.restore();
+                    }
+                }
+            }
+        }
+
+        class Explosion {
+            constructor(x, y, isEnemy = false, isRadar = false) {
+                this.x = x; this.y = y; this.radius = 1; this.maxRadius = isEnemy ? 54 : 90;
+                this.growthRate = isEnemy ? 1.8 : 3.6; this.active = true; this.expanding = true;
+                this.color = isEnemy ? COLORS.enemyMissile : (isRadar ? COLORS.radarMissile : COLORS.playerMissile);
+            }
+            update() {
+                if (this.expanding) { this.radius += this.growthRate; if (this.radius >= this.maxRadius) this.expanding = false; }
+                else { this.radius -= (this.growthRate * 0.5); if (this.radius <= 0) this.active = false; }
+                if (this.color !== COLORS.enemyMissile) {
+                    enemyMissiles.forEach(enemy => {
+                        if (enemy.active && Math.hypot(enemy.x - this.x, enemy.y - this.y) < this.radius) {
+                            enemy.active = false; score += 100 * level; threatsEliminated++; playSound('intercept');
+                            particles.push(new Particle(enemy.x, enemy.y, '#fff')); particles.push(new Particle(enemy.x, enemy.y, COLORS.enemyMissile));
+                        }
+                    });
+                }
+            }
+            draw() { ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2); ctx.fillStyle = this.color; ctx.fill(); }
+        }
+
+        class Asset {
+            constructor(x, name) { this.x = x; this.y = canvas.height - 150; this.name = name; this.alive = true; this.scale = 1; this.width = 60; this.height = 40; }
+            updateMetrics(scale) { this.scale = scale; this.width = 60 * scale; this.height = 40 * scale; }
+            draw() {
+                ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.scale, this.scale);
+                if (!this.alive) { ctx.fillStyle = COLORS.assetDestroyed; ctx.fillRect(0, 20, 60, 20); }
+                else {
+                    ctx.fillStyle = COLORS.asset; ctx.fillRect(10, 0, 40, 40); ctx.fillRect(5, 10, 50, 30);
+                    ctx.fillStyle = Math.random() > 0.95 ? '#fff' : '#000'; ctx.fillRect(15, 10, 10, 10); ctx.fillRect(35, 10, 10, 10); ctx.fillRect(15, 25, 10, 10); ctx.fillRect(35, 25, 10, 10);
+                    ctx.fillStyle = '#50617A'; ctx.font = 'bold 12px "Press Start 2P"'; ctx.textAlign = 'center'; ctx.fillText(this.name, 30, 75);
+                }
+                ctx.restore();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) { this.x = x; this.y = y; this.vx = (Math.random() - 0.5) * 4.8; this.vy = (Math.random() - 0.5) * 4.8; this.life = 1.0; this.decay = Math.random() * 0.05 + 0.02; this.color = color; }
+            update() { this.x += this.vx; this.y += this.vy; this.life -= this.decay; }
+            draw() { ctx.globalAlpha = this.life; ctx.fillStyle = this.color; ctx.fillRect(this.x, this.y, 4, 4); ctx.globalAlpha = 1.0; }
+        }
+
+        function initLayout() {
+            canvas.width = 1532; canvas.height = 2160;
+            batteryPos = { x: canvas.width / 2, y: canvas.height - 54 };
+            initAssets(); resizeContainer();
+        }
+
+        function resizeContainer() {
+            const scale = Math.min(window.innerWidth / 1532, window.innerHeight / 2160);
+            document.getElementById('game-container').style.transform = `scale(${scale * 0.98})`;
+        }
+        window.addEventListener('resize', resizeContainer);
+
+        function initAssets() {
+            assets = []; const spacing = canvas.width / (ASSET_NAMES.length + 1);
+            let scale = (spacing / 70) * 0.45; scale = Math.min(3.3, scale);
+            ASSET_NAMES.forEach((name, i) => {
+                let x = spacing * (i + 1) - (30 * scale); let a = new Asset(x, name);
+                a.y = canvas.height - (70 * scale) - 18; a.updateMetrics(scale); assets.push(a);
+            });
+        }
+
+        function startGame(mode) {
+            stopStartMusic(); playSound('button'); gameMode = mode;
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-over-screen').style.display = 'none';
+            document.getElementById('level-clear-screen').style.display = 'none';
+            document.getElementById('radar-status').style.display = (gameMode === 'RADAR') ? 'block' : 'none';
+            document.getElementById('radar-sweeps').style.display = (gameMode === 'RADAR') ? 'block' : 'none';
+            gameState = 'PLAYING'; score = 0; level = 1; ammo = 30; maxAmmo = 30; radarSweeps = 3;
+            threatsDetected = 0; threatsEliminated = 0; playerMissiles = []; enemyMissiles = []; explosions = [];
+            initAssets(); startLevel(); levelLoop();
+        }
+
+        function restartGame() { document.getElementById('game-over-screen').style.display = 'none'; document.getElementById('start-screen').style.display = 'block'; gameState = 'START'; }
+
+        function checkAssetDamage(x, y) {
+            assets.forEach(a => { if (a.alive && x > a.x && x < a.x + a.width && y > a.y && y < a.y + a.height) { a.alive = false; playSound('building_destroyed'); } });
+            if (assets.every(a => !a.alive)) endGame();
+        }
+
+        function endGame() { gameState = 'GAMEOVER'; document.getElementById('game-over-screen').style.display = 'block'; document.getElementById('final-score').innerText = `REVENUE SAVED: $${score}`; }
+
+        function triggerSweep() { if (radarSweeps > 0 && !activeSweep.active) { radarSweeps--; activeSweep.active = true; activeSweep.radius = 18; playSound('sweep'); } }
+
+        let missilesToSpawn = 0, spawnTimer = 0, nextLevelPending = false;
+        function startLevel() {
+            missilesToSpawn = 5 + (level * 3); maxAmmo = Math.max(10, 35 - level); ammo = maxAmmo;
+            spawnTimer = 0; nextLevelPending = false;
+            document.getElementById('level').innerText = `Q${level}`;
+            document.getElementById('ammo').innerText = `API: ${"|".repeat(Math.ceil(ammo/2))}`;
+        }
+
+        function triggerLevelClear() {
+            gameState = 'LEVEL_CLEAR';
+            const bonus = (ammo * 50) + (assets.filter(a => a.alive).length * 200);
+            score += bonus;
+            document.getElementById('score').innerText = `SAVED: $${score}`;
+            document.getElementById('level-clear-screen').style.display = 'block';
+            document.getElementById('level-clear-text').innerText = `LEVEL ${String(level).padStart(2, '0')}`;
+            document.getElementById('level-bonus-text').innerText = `BONUS AWARDED: $${bonus}`;
+            const q = document.getElementById('level-quote-text');
+            if (level > 1) { q.innerText = MOTIVATIONAL_MESSAGES[Math.floor(Math.random() * MOTIVATIONAL_MESSAGES.length)]; q.style.display = 'block'; }
+            else { q.style.display = 'none'; }
+            
+            let count = 11; 
+            document.getElementById('countdown-text').innerText = count;
+            const timer = setInterval(() => {
+                count--; document.getElementById('countdown-text').innerText = count; playSound('alert');
+                if (count <= 0) { clearInterval(timer); document.getElementById('level-clear-screen').style.display = 'none'; level++; if ((level - 1) % 4 === 0) radarSweeps += 3; startLevel(); gameState = 'PLAYING'; levelLoop(); }
+            }, 1000);
+        }
+
+        function levelLoop() {
+            if (gameState !== 'PLAYING') return;
+            if (missilesToSpawn > 0) {
+                spawnTimer++;
+                if (spawnTimer > (gameMode === 'RADAR' ? 30 : (100 - Math.min(80, level * 5)))) { enemyMissiles.push(new EnemyMissile()); threatsDetected++; missilesToSpawn--; spawnTimer = 0; }
+            } else if (enemyMissiles.length === 0 && explosions.length === 0 && !nextLevelPending) { nextLevelPending = true; triggerLevelClear(); }
+            if (gameMode === 'RADAR') {
+                enemyMissiles.forEach(m => {
+                    if (m.active && m.isMarkedForRadar && !m.engagedByRadar && m.age >= m.trackDelay && m.y > 150 && m.y < m.targetY - 50) m.isTracked = true;
+                    if (m.isTracked && !m.engagedByRadar) { m.trackTimer++; if (m.trackTimer >= m.trackDuration) { playerMissiles.push(new PlayerMissile(Math.random() > 0.5 ? 20 : canvas.width - 20, canvas.height/2, m.x + (m.vx*15), m.y + (m.vy*15), true)); playSound('radar_shoot'); m.engagedByRadar = true; } }
+                });
+            }
+            update(); draw(); requestAnimationFrame(levelLoop);
+        }
+
+        function update() {
+            document.getElementById('stat-detected').innerText = threatsDetected;
+            document.getElementById('stat-eliminated').innerText = threatsEliminated;
+            document.getElementById('score').innerText = `SAVED: $${score}`;
+            document.getElementById('ammo').innerText = `API: ${"|".repeat(Math.max(0, Math.ceil(ammo/2)))}`;
+            document.getElementById('ammo').style.color = ammo <= 5 ? 'red' : '#635BFF';
+            document.getElementById('radar-sweeps').innerText = `SWEEPS: ${radarSweeps}`;
+            if (activeSweep.active) {
+                activeSweep.radius += 36;
+                enemyMissiles.forEach(m => { if (m.active && Math.hypot(m.x - batteryPos.x, m.y - batteryPos.y) < activeSweep.radius) { m.active = false; explosions.push(new Explosion(m.x, m.y, false, true)); score += 100 * level; threatsEliminated++; } });
+                if (activeSweep.radius > canvas.height) activeSweep.active = false;
+            }
+            playerMissiles.forEach(m => m.update()); enemyMissiles.forEach(m => m.update());
+            explosions.forEach(e => e.update()); particles.forEach(p => p.update());
+            playerMissiles = playerMissiles.filter(m => m.active); enemyMissiles = enemyMissiles.filter(m => m.active);
+            explosions = explosions.filter(e => e.active); particles = particles.filter(p => p.life > 0);
+        }
+
+        function draw() {
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, '#e0f0ff'); grad.addColorStop(0.5, '#ffffff'); grad.addColorStop(1, '#fcd5b0');
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'rgba(99, 91, 255, 0.15)'; for(let i=0; i<150; i++) ctx.fillRect((Math.sin(i * 132.1) * canvas.width + canvas.width) % canvas.width, (Math.cos(i * 54.3) * canvas.height + canvas.height) % canvas.height, 2, 2);
+            ctx.fillStyle = COLORS.ground; ctx.fillRect(0, canvas.height - 36, canvas.width, 36);
+            if (gameMode === 'RADAR') { 
+                ctx.fillStyle = '#635BFF'; // Updated to Stripe Blurple
+                const cy = canvas.height / 2;
+                // Left Parallelogram
+                ctx.beginPath();
+                ctx.moveTo(108, cy - 18);
+                ctx.lineTo(162, cy - 18);
+                ctx.lineTo(144, cy + 18);
+                ctx.lineTo(90, cy + 18);
+                ctx.closePath();
+                ctx.fill();
+                // Right Parallelogram
+                ctx.beginPath();
+                ctx.moveTo(canvas.width - 144, cy - 18);
+                ctx.lineTo(canvas.width - 90, cy - 18);
+                ctx.lineTo(canvas.width - 108, cy + 18);
+                ctx.lineTo(canvas.width - 162, cy + 18);
+                ctx.closePath();
+                ctx.fill();
+            }
+            if (activeSweep.active) { ctx.beginPath(); ctx.arc(batteryPos.x, batteryPos.y, activeSweep.radius, 0, Math.PI*2); ctx.strokeStyle = COLORS.radarMissile; ctx.lineWidth = 9; ctx.stroke(); ctx.fillStyle = 'rgba(48, 45, 139, 0.1)'; ctx.fill(); }
+            ctx.fillStyle = COLORS.battery; ctx.beginPath(); ctx.arc(batteryPos.x, batteryPos.y, 45, Math.PI, 0); ctx.fill();
+            ctx.fillStyle = '#50617A'; ctx.font = '14px "Press Start 2P"'; ctx.textAlign = 'center'; ctx.fillText("Anti-Fraud Force", batteryPos.x, batteryPos.y - 114);
+            assets.forEach(a => a.draw()); playerMissiles.forEach(m => m.draw()); enemyMissiles.forEach(m => m.draw()); explosions.forEach(e => e.draw()); particles.forEach(p => p.draw());
+            ctx.strokeStyle = '#635BFF'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(mouse.x - 18, mouse.y); ctx.lineTo(mouse.x + 18, mouse.y); ctx.moveTo(mouse.x, mouse.y - 18); ctx.lineTo(mouse.x, mouse.y + 18); ctx.stroke();
+            if (isHolding && gameMode === 'RADAR' && radarSweeps > 0) { ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 36, 0, Math.PI*2); ctx.strokeStyle = COLORS.radarMissile; ctx.stroke(); }
+        }
+
+        const getPos = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) }; };
+        
+        container.addEventListener('mousemove', e => { const p = getPos(e); mouse.x = p.x; mouse.y = p.y; });
+        container.addEventListener('mousedown', e => { if (gameState !== 'PLAYING') return; const p = getPos(e); mouse.x = p.x; mouse.y = p.y; if (gameMode === 'RADAR') { isHolding = true; sweepTriggered = false; holdTimer = setTimeout(() => { if (isHolding && radarSweeps > 0) { triggerSweep(); sweepTriggered = true; } }, 300); } else if (ammo > 0) { playerMissiles.push(new PlayerMissile(batteryPos.x, batteryPos.y, p.x, p.y)); ammo--; playSound('shoot'); } });
+        container.addEventListener('mouseup', e => { if (gameState !== 'PLAYING') return; if (gameMode === 'RADAR') { isHolding = false; clearTimeout(holdTimer); if (!sweepTriggered && ammo > 0) { playerMissiles.push(new PlayerMissile(batteryPos.x, batteryPos.y, mouse.x, mouse.y)); ammo--; playSound('shoot'); } } });
+        
+        container.addEventListener('touchstart', e => { e.preventDefault(); const touch = e.touches[0]; const mouseEvent = new MouseEvent('mousedown', { clientX: touch.clientX, clientY: touch.clientY }); container.dispatchEvent(mouseEvent); }, {passive: false});
+        container.addEventListener('touchend', e => { e.preventDefault(); const mouseEvent = new MouseEvent('mouseup', {}); container.dispatchEvent(mouseEvent); }, {passive: false});
+
+        initLayout();
+    </script>
+</body>
+</html>
